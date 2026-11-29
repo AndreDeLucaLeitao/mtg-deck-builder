@@ -102,6 +102,7 @@ window.Filters = (function () {
   // Critérios de ordenação (mapeiam direto para o order do Scryfall).
   const SORTS = [
     { key: "edhrec", label: "Popularidade (EDHREC)" },
+    { key: "cmd-pop", label: "Popularidade com o comandante" },
     { key: "name", label: "Nome (A–Z)" },
     { key: "cmc", label: "Custo de mana" },
     { key: "power", label: "Poder" },

@@ -18,6 +18,12 @@
   let onAdd = () => {};
   // Em modo consulta, clicar numa carta NÃO adiciona (só mostra preview).
   let addEnabled = false;
+  // Mapa de popularidade por comandante (EDHREC); ativo só nessa ordenação.
+  let popMap = null;
+
+  function setPopularity(map) {
+    popMap = map && map.size ? map : null;
+  }
 
   function setAddEnabled(on) {
     addEnabled = !!on;
@@ -51,6 +57,12 @@
     grid.appendChild(frag);
   }
 
+  // Substitui toda a galeria (usado quando a ordenação é client-side).
+  function renderCards(cards) {
+    clearGrid();
+    appendCards(cards);
+  }
+
   function cardEl(card) {
     const el = document.createElement("div");
     el.className = "card";
@@ -76,6 +88,16 @@
     badge.textContent = "×" + qty;
     badge.hidden = !addEnabled || qty === 0;
     el.appendChild(badge);
+
+    // Selo de popularidade com o comandante (% de decks que jogam a carta).
+    const pop = popMap && popMap.get(EDHREC.norm(card.name));
+    if (pop) {
+      const pb = document.createElement("span");
+      pb.className = "pop-badge";
+      pb.textContent = pop.pct + "%";
+      pb.title = `${pop.pct}% dos decks deste comandante jogam esta carta`;
+      el.appendChild(pb);
+    }
 
     const addBtn = document.createElement("button");
     addBtn.className = "add-btn";
@@ -344,6 +366,8 @@
     setResultsCount,
     clearGrid,
     appendCards,
+    renderCards,
+    setPopularity,
     refreshCardBadge,
     renderDeck,
     setAddEnabled,

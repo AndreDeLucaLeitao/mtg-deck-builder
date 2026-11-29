@@ -76,6 +76,18 @@
     else runSearch(DEFAULT_QUERY, { landing: true });
   }
 
+  // Reordena as cartas pela popularidade com o comandante: as que o EDHREC
+  // conhece sobem (mais jogadas primeiro); as demais mantêm a ordem original.
+  function sortByCommanderPop(cards, popMap) {
+    return cards
+      .map((c, i) => {
+        const p = popMap.get(EDHREC.norm(c.name));
+        return { c, i, num: p ? p.num : -1 };
+      })
+      .sort((a, b) => b.num - a.num || a.i - b.i)
+      .map((x) => x.c);
+  }
+
   async function runSearch(query, opts = {}) {
     if (searchState.loading) return;
     const append = !!opts.append;
@@ -83,6 +95,7 @@
     UI.setStatus("Buscando…");
     loadMore.hidden = true;
 
+    let statusHint = "";
     try {
       if (!append) {
         searchState.query = query;
@@ -93,12 +106,24 @@
         searchState.landing = !!opts.landing;
         searchState.lastCards = [];
         UI.clearGrid();
+        // "Popularidade com o comandante": carrega o mapa do EDHREC uma vez e
+        // reordena a galeria no cliente (o Scryfall não sabe isso).
+        const wantCmdPop = searchState.order === "cmd-pop" && Build.commander();
+        searchState.popMap = wantCmdPop ? await EDHREC.popularity(Build.commander()) : null;
+        UI.setPopularity(searchState.popMap);
+        if (searchState.order === "cmd-pop" && !Build.commander()) {
+          statusHint = "Escolha um comandante (Montar deck) para ordenar por popularidade com ele.";
+        } else if (wantCmdPop && searchState.popMap.size === 0) {
+          statusHint = "Sem dados do EDHREC para este comandante — usando popularidade global.";
+        }
       }
       const page = append ? searchState.page : 1;
 
       const { cards, totalCards, hasMore, nextPage } = await Scryfall.search(buildQuery(searchState.query), {
         page,
-        order: searchState.order,
+        // cmd-pop não é uma ordenação do Scryfall: busca por popularidade global
+        // e reordenamos abaixo pelos dados do comandante.
+        order: searchState.order === "cmd-pop" ? "edhrec" : searchState.order,
         dir: searchState.dir,
       });
 
@@ -108,7 +133,13 @@
         : cards;
 
       searchState.lastCards.push(...filtered);
-      UI.appendCards(filtered);
+      // Com mapa de popularidade, reordena todo o acumulado (recomendadas no
+      // topo por % de decks; o resto mantém a ordem global abaixo).
+      if (searchState.popMap && searchState.popMap.size) {
+        UI.renderCards(sortByCommanderPop(searchState.lastCards, searchState.popMap));
+      } else {
+        UI.appendCards(filtered);
+      }
 
       searchState.page = nextPage || page;
       searchState.hasMore = hasMore;
@@ -120,7 +151,7 @@
         const shown = document.getElementById("card-grid").childElementCount;
         UI.setResultsCount(`${shown} de ${totalCards.toLocaleString("pt-BR")}`);
       }
-      UI.setStatus("");
+      UI.setStatus(statusHint);
     } catch (err) {
       UI.setStatus("Erro: " + err.message);
     } finally {
