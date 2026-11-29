@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MTG Deck Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Spectral:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="mode-consulta">
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">⚔</span>
+      <div class="brand-text">
+        <h1>MTG Deck Builder</h1>
+        <span class="brand-sub">Commander · EDH</span>
+      </div>
+    </div>
+    <form id="search-form" class="search" autocomplete="off">
+      <input
+        id="search-input"
+        type="search"
+        placeholder="Buscar cartas… (ex: lightning bolt, t:creature c:red, cmc<=2)"
+        aria-label="Buscar cartas"
+      />
+      <button type="submit">Buscar</button>
+      <button type="button" id="reset-search" class="ghost" title="Limpar busca">Reset</button>
+    </form>
+    <button type="button" id="open-build" class="primary">⚔️ Montar deck</button>
+    <button type="button" id="exit-build" class="ghost">← Voltar à consulta</button>
+    <div class="topbar-status" id="status" role="status" aria-live="polite"></div>
+  </header>
+
+  <main class="layout">
+    <!-- Barra lateral de filtros -->
+    <aside id="filter-bar" class="filters" aria-label="Filtros"></aside>
+
+    <!-- Resultados da busca -->
+    <section class="results" aria-label="Resultados">
+      <div class="results-head">
+        <h2>Cartas</h2>
+        <span id="results-count" class="muted"></span>
+      </div>
+      <div id="card-grid" class="card-grid"></div>
+      <div class="results-footer">
+        <button id="load-more" class="ghost" hidden>Carregar mais</button>
+      </div>
+    </section>
+
+    <!-- Painel do deck -->
+    <aside class="deck" aria-label="Deck atual">
+      <div class="deck-head">
+        <input
+          id="deck-name"
+          class="deck-name"
+          type="text"
+          value="Novo Deck"
+          aria-label="Nome do deck"
+        />
+        <span id="deck-count" class="deck-count">0 cartas</span>
+      </div>
+
+      <div id="deck-structure" class="deck-structure"></div>
+
+      <div id="deck-list" class="deck-list"></div>
+
+      <div class="deck-actions">
+        <button id="suggest-cards" class="ghost" title="Completa o deck seguindo boas práticas">✨ Completar deck</button>
+        <button id="open-stats" class="ghost">📊 Análise</button>
+        <button id="copy-deck" class="ghost" title="Copia a lista do deck para a área de transferência">📋 Copiar</button>
+        <button id="export-deck" class="ghost" title="Baixa a lista do deck como arquivo .txt">⬇ Salvar</button>
+        <button id="clear-deck" class="ghost danger">Limpar</button>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Modal: wizard de montar deck (modo → comandante → estrutura) -->
+  <div id="build-modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Montar deck">
+      <div class="modal-head">
+        <h2 id="build-title">⚔️ Montar deck</h2>
+        <button class="icon-close" data-close aria-label="Fechar">×</button>
+      </div>
+
+      <!-- Passo 1: escolher modo -->
+      <section class="build-step" data-step="mode">
+        <p class="modal-sub">Como você quer montar o deck?</p>
+        <div class="build-modes">
+          <button type="button" class="build-mode-card" data-mode="simple">
+            <span class="bm-title">🧩 Simplificada</span>
+            <span class="bm-desc">Escolha uma estrutura pronta (template de EDH) e preencha o
+              deck guiado pelas metas de cada função.</span>
+          </button>
+          <button type="button" class="build-mode-card" data-mode="advanced">
+            <span class="bm-title">🛠️ Avançada</span>
+            <span class="bm-desc">Você define a própria estrutura (quantas cartas de cada
+              função) e escolhe tudo livremente.</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Passo 2: escolher comandante -->
+      <section class="build-step" data-step="commander" hidden>
+        <p class="modal-sub">Escolha a <strong>combinação de cores</strong> — os comandantes
+          dessa identidade aparecem abaixo. A identidade de cor valida todas as cartas do deck.</p>
+        <div id="commander-colors" class="combo-picker" role="group" aria-label="Combinação de cores"></div>
+        <form id="commander-form" class="search" autocomplete="off">
+          <input id="commander-input" type="search" placeholder="Filtrar por nome… (ex: Atraxa, Krenko)" />
+          <button type="submit">Buscar</button>
+        </form>
+        <div id="commander-results" class="commander-results"></div>
+      </section>
+
+      <!-- Passo 3: escolher/definir estrutura -->
+      <section class="build-step" data-step="structure" hidden>
+        <div id="structure-picker"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Popup: sugestões de próxima carta -->
+  <div id="suggest-modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card modal-card--sm" role="dialog" aria-modal="true" aria-label="Autocomplete">
+      <div class="modal-head">
+        <h2>✨ Autocomplete do deck</h2>
+        <button class="icon-close" data-close aria-label="Fechar">×</button>
+      </div>
+      <p id="suggest-sub" class="modal-sub"></p>
+      <div id="suggest-body"></div>
+    </div>
+  </div>
+
+  <!-- Modal: análise do deck (curva de mana, cores, tipos, validação) -->
+  <div id="stats-modal" class="modal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-label="Análise do deck">
+      <div class="modal-head">
+        <h2>📊 Análise do deck</h2>
+        <button class="icon-close" data-close aria-label="Fechar">×</button>
+      </div>
+      <div id="stats-body"></div>
+    </div>
+  </div>
+
+  <!-- Preview da carta ao passar o mouse -->
+  <div id="card-preview" class="card-preview" hidden>
+    <img id="card-preview-img" alt="" />
+  </div>
+
+  <script src="js/scryfall.js"></script>
+  <script src="js/filters.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="js/roles.js"></script>
+  <script src="js/build.js"></script>
+  <script src="js/deck.js"></script>
+  <script src="js/suggest.js"></script>
+  <script src="js/autocomplete.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
